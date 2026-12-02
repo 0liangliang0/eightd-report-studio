@@ -146,6 +146,113 @@ const Review = (function () {
     };
   }
 
+  /* ============ AI 内容分析：根据用户输入自动给出原因与对策 ============ */
+  const M_ALIAS = {
+    man:'man', machine:'machine', material:'material', method:'method', measurement:'measurement', environment:'environment',
+    '人':'man','人员':'man','人力':'man','机':'machine','设备':'machine','机器':'machine','机械':'machine',
+    '料':'material','物料':'material','材料':'material','原材料':'material',
+    '法':'method','方法':'method','工艺':'method','作业':'method',
+    '测':'measurement','测量':'measurement','检测':'measurement','检验':'measurement','量测':'measurement',
+    '环':'environment','环境':'environment','环境/其他':'environment'
+  };
+  function normM(v) {
+    const s = String(v == null ? '' : v).trim().toLowerCase();
+    return M_ALIAS[s] || 'method';
+  }
+  function asArr(v) { return Array.isArray(v) ? v : []; }
+  function cleanLines(v) {
+    return asArr(v).map(x => String(x == null ? '' : x).trim()).filter(Boolean);
+  }
+
+  function buildAnalyzePrompt(input) {
+    const L = [];
+    L.push('客户反馈问题：' + String(input.problem || '').trim());
+    [['产品/工序','product'],['型号','model'],['批次','batch'],['涉及数量','quantity'],
+     ['客户/发现方','customer'],['严重度','severity'],['发现日期','date']].forEach(pair => {
+      if (input[pair[1]]) L.push(pair[0] + '：' + input[pair[1]]);
+    });
+    if (input.causes && String(input.causes).trim()) {
+      L.push('现场已调查到的原因（每行一条）：\n' + String(input.causes).trim());
+    }
+    const w = input.w2h || {}, wm = {
+      what:'什么', where:'何处', when:'何时', who:'谁', why:'为何', how:'如何发现', howMuch:'多少/不良率'
+    };
+    const wparts = Object.keys(wm).filter(k => w[k] && String(w[k]).trim()).map(k => wm[k] + '：' + w[k]);
+    if (wparts.length) L.push('5W2H 描述：\n' + wparts.join('\n'));
+
+    return '你是一名资深质量工程师，精通 8D 报告、5Why 根因分析与 6M（人/机/料/法/测/环）分析方法。'
+      + '请根据以下问题信息进行专业分析，给出根本原因与对策。\n\n' + L.join('\n') + '\n\n'
+      + '分析要求：\n'
+      + '1) 发生面原因：为什么会产生此缺陷，从人机料法测环展开，至少 3 条，须具体可验证；\n'
+      + '2) 流出面原因：为什么缺陷未被检出而流到客户，至少 2 条（检验标准/抽样/防错/能力等）；\n'
+      + '3) 每条原因标注 6M 类别，m 只能取 man/machine/material/method/measurement/environment；\n'
+      + '4) 发生面对策：消除发生面根因的永久措施，与原因一一对应，具体可落地；\n'
+      + '5) 流出面对策：防止缺陷流出的探测或防错措施，与原因一一对应；\n'
+      + '6) whyChain：5 层递进的 5Why 追根究底链，每层一句；\n'
+      + '7) improvement：防止再发生的标准化/横向展开措施；\n'
+      + '8) containment：D3 临时遏制措施（止损、隔离、筛选）；verification：D6 可量化的验证方法（不良率/Cpk/检出率）；\n'
+      + '9) 语言简体中文、简洁专业，对策须体现责任部门与期限意识。\n\n'
+      + '严格只返回 JSON，不要任何多余文字，格式如下：\n'
+      + '{"category":"缺陷类别","occurrence":[{"m":"method","cause":"发生面原因"}],"escape":[{"m":"measurement","cause":"流出面原因"}],'
+      + '"occActions":["发生面对策1","发生面对策2"],"escActions":["流出面对策1","流出面对策2"],'
+      + '"whyChain":["为什么1","为什么2","为什么3","为什么4","为什么5"],'
+      + '"improvement":["改善措施1","改善措施2"],"containment":"临时遏制措施","verification":"验证方法"}';
+  }
+
+  function normalizeAnalysis(p) {
+    return {
+      category: String(p.category || '').trim(),
+      occurrence: asArr(p.occurrence).map(x => {
+        const cause = String((x && x.cause) || (typeof x === 'string' ? x : '')).trim();
+        return cause ? { m: normM(x && x.m), cause } : null;
+      }).filter(Boolean),
+      escape: asArr(p.escape).map(x => {
+        const cause = String((x && x.cause) || (typeof x === 'string' ? x : '')).trim();
+        return cause ? { m: normM(x && x.m), cause } : null;
+      }).filter(Boolean),
+      occActions: cleanLines(p.occActions),
+      escActions: cleanLines(p.escActions),
+      whyChain: cleanLines(p.whyChain),
+      improvement: cleanLines(p.improvement),
+      containment: String(p.containment || '').trim(),
+      verification: String(p.verification || '').trim()
+    };
+  }
+
+  /**
+   * 联网 AI 内容分析：用户输入 → 发生面/流出面原因与对策
+   * @returns {Promise<对象>} 归一化后的结构化分析结果
+   */
+  async function aiAnalyze(input) {
+    const cfg = getConfig();
+    if (!cfg.apiKey) throw new Error('尚未配置 API Key，请点右上角「AI 设置」填写');
+    if (!cfg.endpoint) throw new Error('尚未配置 API 地址，请点右上角「AI 设置」填写');
+    if (!input.problem || !String(input.problem).trim()) throw new Error('请先填写客户反馈问题');
+    const resp = await fetch(cfg.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+      body: JSON.stringify({
+        model: cfg.model || 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: '你是资深质量工程师，精通 8D/5Why/6M 根因分析，只输出用户要求的 JSON。' },
+          { role: 'user', content: buildAnalyzePrompt(input) }
+        ],
+        temperature: 0.4
+      })
+    });
+    if (!resp.ok) {
+      const t = await resp.text().catch(() => '');
+      throw new Error('API 请求失败（HTTP ' + resp.status + '）：' + t.slice(0, 160));
+    }
+    const data = await resp.json();
+    const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    const parsed = normalizeAnalysis(parseJson(content));
+    if (!parsed.occurrence.length && !parsed.escape.length) throw new Error('AI 未返回有效的根因分析，请重试或检查模型');
+    parsed.model = cfg.model || '';
+    parsed.at = new Date().toLocaleString('zh-CN');
+    return parsed;
+  }
+
   /** 测试 AI 连接 */
   async function testConnection() {
     const cfg = getConfig();
@@ -159,7 +266,7 @@ const Review = (function () {
     return true;
   }
 
-  return { localReview, aiReview, testConnection, getConfig, saveConfig, PRESETS };
+  return { localReview, aiReview, aiAnalyze, testConnection, getConfig, saveConfig, PRESETS };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Review;

@@ -122,14 +122,33 @@ const Engine = (function () {
     // 审批状态
     const approval = input.approval || { status: 'draft', history: [] };
 
-    const occurrence = buildSideBlock(defect.occurrence, '发生面', causeObjs[0]);
-    const escape = buildSideBlock(defect.escape, '流出面', causeObjs.find(c => c.side === 'escape'));
+    // AI 分析结果（若用户点击过「AI 分析」）：优先用于 D4/D5/D6/D7
+    const ai = input.aiAnalysis || null;
+    const aiSide = (list, label) => ({
+      label, items: (list || []).map(x => {
+        const mk = SIX_M[x.m] ? x.m : 'method';
+        return { m: mk, mName: (SIX_M[mk] ? SIX_M[mk].name : '6M') + ' · AI', cause: x.cause, source: 'ai' };
+      })
+    });
+    const occurrence = (ai && ai.occurrence && ai.occurrence.length)
+      ? aiSide(ai.occurrence, '发生面') : buildSideBlock(defect.occurrence, '发生面', causeObjs[0]);
+    const escape = (ai && ai.escape && ai.escape.length)
+      ? aiSide(ai.escape, '流出面') : buildSideBlock(defect.escape, '流出面', causeObjs.find(c => c.side === 'escape'));
 
-    // D5 措施：用户可覆盖/追加（每行一条），默认使用知识库
+    // D5 措施：用户填写优先，其次 AI 分析，最后知识库
     const userOccActions = lines(input.occActions);
     const userEscActions = lines(input.escActions);
-    const occActionList = userOccActions.length ? userOccActions : defect.occActions;
-    const escActionList = userEscActions.length ? userEscActions : defect.escActions;
+    const aiOccActions = (ai && ai.occActions) || [];
+    const aiEscActions = (ai && ai.escActions) || [];
+    const occActionList = userOccActions.length ? userOccActions : (aiOccActions.length ? aiOccActions : defect.occActions);
+    const escActionList = userEscActions.length ? userEscActions : (aiEscActions.length ? aiEscActions : defect.escActions);
+    const whyChain = (ai && ai.whyChain && ai.whyChain.length) ? ai.whyChain : defect.whyChain;
+    const improvement = (ai && ai.improvement && ai.improvement.length) ? ai.improvement : defect.improvement;
+    const d3Text = String(input.containment || '').trim() || (ai && ai.containment) ||
+      '对在制品、库存品、在途品进行隔离与100%筛选；追溯同批次产品并暂停可疑批次出货，直到永久措施验证通过。';
+    const d6Text = String(input.verification || '').trim() || (ai && ai.verification) ||
+      '实施上述措施并记录责任人/期限；通过数据(不良率、Cpk、检出率)验证措施有效性，确认达标后解除遏制。';
+    const category = (ai && ai.category) || defect.category;
 
     const report = {
       d0: '组建 8D 小组，明确组长与各职能(质量/生产/工程/采购)职责；确认问题影响范围并启动遏制。',
@@ -137,21 +156,20 @@ const Engine = (function () {
         ? '组长：' + meta.leader + '；成员：' + (meta.team || '质量/生产/工程/采购代表') + '。'
         : '小组：质量工程师(组长)、生产主管、工艺工程师、设备工程师、检验员，必要时供应商代表。',
       d2: describeProblem(problem, meta, w2h),
-      d3: String(input.containment || '').trim() ||
-        '对在制品、库存品、在途品进行隔离与100%筛选；追溯同批次产品并暂停可疑批次出货，直到永久措施验证通过。',
-      d4: { occurrence, escape, whyChain: defect.whyChain },
+      d3: d3Text,
+      d4: { occurrence, escape, whyChain },
       d5: { occurrence: occActionList, escape: escActionList, dueDate: meta.dueDate },
-      d6: String(input.verification || '').trim() ||
-        '实施上述措施并记录责任人/期限；通过数据(不良率、Cpk、检出率)验证措施有效性，确认达标后解除遏制。',
-      d7: defect.improvement,
+      d6: d6Text,
+      d7: improvement,
       d8: '总结改善成果，量化收益(不良率下降、成本节约)，对团队成员予以认可，并将经验纳入组织知识库。'
     };
 
     return {
-      cls, defect: { id: defect.id, category: defect.category }, meta, problem,
+      cls, defect: { id: defect.id, category }, meta, problem,
       userCauses: causeObjs, occurrence, escape,
       occActions: occActionList, escActions: escActionList,
-      improvement: defect.improvement, whyChain: defect.whyChain,
+      improvement, whyChain,
+      aiSource: ai ? { model: ai.model || '', at: ai.at || '' } : null,
       w2h, evidence, approval,
       report, generatedAt: new Date().toLocaleString('zh-CN')
     };

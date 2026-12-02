@@ -5,6 +5,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   let currentResult = null;
+  let currentAiAnalysis = null;
   const HISTORY_KEY = 'eightd_history';
   const DRAFT_KEY = 'eightd_draft';
 
@@ -52,6 +53,7 @@
     $('result').innerHTML = `
       <div class="summary-bar">
         <span class="tag cat">${esc(result.defect.category)}</span>
+        ${result.aiSource ? `<span class="tag ai">🤖 AI 分析${esc(result.aiSource.model ? ' · ' + result.aiSource.model : '')}</span>` : ''}
         <span class="tag meta">编号：${esc(m.reportNo)}</span>
         <span class="tag time">${esc(result.generatedAt)}</span>
       </div>
@@ -133,7 +135,8 @@
       who: $('w_who').value, why: $('w_why').value, how: $('w_how').value, howMuch: $('w_howMuch').value
     };
     o.evidence = currentEvidence.slice();
-    // 保留审批状态
+    // 保留 AI 分析结果与审批状态
+    if (currentAiAnalysis) o.aiAnalysis = currentAiAnalysis;
     if (currentResult && currentResult.approval) o.approval = currentResult.approval;
     return o;
   }
@@ -177,6 +180,7 @@
     FIELDS.forEach(f => { if ($(f)) $(f).value = ''; });
     $('result').style.display = 'none'; $('empty').style.display = 'block';
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
+    $('aiResultPanel').style.display = 'none'; currentAiAnalysis = null;
     currentResult = null; toast('已清空');
   });
 
@@ -220,6 +224,71 @@
   });
   $('btnPrint').addEventListener('click', function () { if (needResult()) window.print(); });
   $('btnGoReview').addEventListener('click', function () { if (needResult()) switchTab('review'); });
+
+  /* ---------- AI 内容分析：问题 → 原因与对策 ---------- */
+  function aiListHtml(arr, withM) {
+    if (!arr || !arr.length) return '<p class="hint">（AI 未返回此项）</p>';
+    if (withM) {
+      return '<ol>' + arr.map(x => `<li><span class="m-tag">${esc(SIX_M[x.m] ? SIX_M[x.m].name : (x.m || '6M'))}</span>${esc(x.cause)}</li>`).join('') + '</ol>';
+    }
+    return '<ol>' + arr.map(x => `<li>${esc(x)}</li>`).join('') + '</ol>';
+  }
+  function renderAiResult(ai) {
+    $('aiResultMeta').textContent = (ai.category ? ai.category + ' · ' : '') + (ai.model || 'AI 模型');
+    $('aiResultBody').innerHTML = `
+      <div class="ai-result-grid">
+        <div class="ai-box occ"><h4><span class="dot"></span>发生面原因（为什么发生）</h4>${aiListHtml(ai.occurrence, true)}</div>
+        <div class="ai-box esc"><h4><span class="dot"></span>流出面原因（为什么流出）</h4>${aiListHtml(ai.escape, true)}</div>
+        <div class="ai-box occ"><h4><span class="dot"></span>发生面对策</h4>${aiListHtml(ai.occActions, false)}</div>
+        <div class="ai-box esc"><h4><span class="dot"></span>流出面对策</h4>${aiListHtml(ai.escActions, false)}</div>
+      </div>
+      <div class="ai-box ai-full"><h4>5Why 追根究底</h4>${aiListHtml(ai.whyChain, false)}</div>
+      <div class="ai-box ai-full"><h4>后续改善（D7）</h4>${aiListHtml(ai.improvement, false)}</div>
+      <div class="ai-result-grid">
+        <div class="ai-box"><h4>D3 临时遏制措施</h4><p>${esc(ai.containment || '（无）')}</p></div>
+        <div class="ai-box"><h4>D6 实施与验证</h4><p>${esc(ai.verification || '（无）')}</p></div>
+      </div>
+      <p class="ai-source-note">由 ${esc(ai.model || 'AI 模型')} 于 ${esc(ai.at || '')} 生成，仅作工程参考，须结合现场数据核实后生效。</p>`;
+    $('aiResultPanel').style.display = 'block';
+  }
+  $('btnAiAnalyze').addEventListener('click', async function () {
+    const input = collectInput();
+    if (!input.problem || !input.problem.trim()) { toast('请先填写客户反馈问题', true); switchTab('input'); $('problem').focus(); return; }
+    const cfg = Review.getConfig();
+    if (!cfg.apiKey || !cfg.endpoint) { toast('请先在右上角「AI 设置」配置接口与密钥', true); $('btnAiSettings').click(); return; }
+    const btn = this; btn.disabled = true; btn.textContent = '🤖 AI 分析中…';
+    try {
+      const ai = await Review.aiAnalyze(input);
+      currentAiAnalysis = ai;
+      renderAiResult(ai);
+      $('aiResultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('AI 分析完成，请查看结果');
+    } catch (e) {
+      toast(e.message || 'AI 分析失败', true);
+    } finally { btn.disabled = false; btn.textContent = '🤖 AI 分析：自动给出原因与对策'; }
+  });
+  $('btnAiDiscard').addEventListener('click', function () {
+    currentAiAnalysis = null; $('aiResultPanel').style.display = 'none';
+    toast('已放弃 AI 分析结果');
+  });
+  $('btnAiApply').addEventListener('click', function () {
+    if (!currentAiAnalysis) { toast('请先进行 AI 分析', true); return; }
+    const ai = currentAiAnalysis;
+    // 回填表单，用户可在生成前继续编辑（用户填写优先于 AI）
+    const causes = (ai.occurrence || []).map(x => x.cause).concat((ai.escape || []).map(x => x.cause));
+    $('causes').value = causes.join('\n');
+    $('occActions').value = (ai.occActions || []).join('\n');
+    $('escActions').value = (ai.escActions || []).join('\n');
+    $('containment').value = ai.containment || '';
+    $('verification').value = ai.verification || '';
+    if (!$('w_why').value.trim()) $('w_why').value = (ai.whyChain && ai.whyChain[0]) || '';
+    const result = Engine.analyze(collectInput());
+    if (!result) { toast('生成失败，请检查输入', true); return; }
+    render(result); renderProgress(); renderApproval(); renderTools(); renderSimilar();
+    $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
+    switchTab('report'); window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast('已应用 AI 分析并生成 8D 报告');
+  });
 
   /* ---------- 审查 ---------- */
   function renderReview(data, title, isAi) {
@@ -520,5 +589,9 @@
     } catch (e) { /* ignore */ }
     renderProgress(); renderDemos(); renderApproval(); renderTools(); renderSimilar();
     renderDeadline();
+    const _cfg = Review.getConfig();
+    $('aiAnalyzeHint').textContent = (_cfg.apiKey && _cfg.endpoint)
+      ? '已配置 AI 接口，点击即可分析当前填写内容'
+      : '需先在右上角「AI 设置」配置接口与密钥';
   })();
 })();

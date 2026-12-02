@@ -52,6 +52,10 @@
           <span>客户反馈问题 <em>*</em></span>
           <textarea id="problem" rows="4" placeholder="例：客户反馈外壳表面有划伤，长度约 20mm，发生在运输到货后开箱检查时。"></textarea>
         </label>
+        <div class="ai-analyze-bar">
+          <button id="btnAiAnalyze" class="btn ai" type="button">🤖 AI 分析：自动给出原因与对策</button>
+          <span id="aiAnalyzeHint" class="hint">需先在右上角「AI 设置」配置接口与密钥</span>
+        </div>
         <div class="grid-3">
           <label class="field"><span>产品 / 工序</span><input id="product" type="text" placeholder="例：ABS 外壳 / 装配线"></label>
           <label class="field"><span>型号规格</span><input id="model" type="text" placeholder="例：X100-A"></label>
@@ -61,6 +65,16 @@
           <label class="field"><span>完成期限</span><input id="dueDate" type="text" placeholder="例：2026-12-15"></label>
         </div>
         <label class="field"><span>团队成员（逗号分隔）</span><input id="team" type="text" placeholder="例：李生产, 王工艺, 陈检验, 刘设备"></label>
+      </div>
+
+      <!-- ============ AI 分析结果 ============ -->
+      <div class="panel ai-result-panel" id="aiResultPanel" style="display:none;">
+        <h2 class="panel-title"><span class="step ai">🤖</span> AI 分析结果 <span class="tag ai" id="aiResultMeta"></span></h2>
+        <div id="aiResultBody"></div>
+        <div class="ai-result-actions">
+          <button id="btnAiApply" class="btn primary" type="button">✓ 应用并生成 8D 报告</button>
+          <button id="btnAiDiscard" class="btn ghost" type="button">放弃此次分析</button>
+        </div>
       </div>
 
       <div class="panel">

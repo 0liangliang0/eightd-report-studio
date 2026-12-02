@@ -209,3 +209,30 @@ select.field-select{width:100%}
 .report-viz{margin-bottom:12px;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}
 .evidence-report{display:flex;flex-wrap:wrap;gap:8px}
 .evidence-report img{width:140px;height:100px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+
+/* ============ AI 内容分析 ============ */
+.ai-analyze-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.btn.ai{background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;border-color:transparent;font-weight:700}
+.btn.ai:hover{filter:brightness(1.08)}
+.btn.ai:disabled{opacity:.65;cursor:wait}
+.ai-analyze-bar .hint{flex:1;font-size:11.5px}
+.step.ai{background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff}
+.tag.ai{background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe}
+.ai-result-panel{border:2px solid #ddd6fe;background:linear-gradient(180deg,#faf8ff,#fff)}
+.ai-result-panel .panel-title{color:#6d28d9}
+.ai-result-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.ai-box{border:1px solid #e6e0fb;border-radius:10px;padding:10px 12px;background:#fff}
+.ai-box h4{margin:0 0 8px;font-size:13px;color:#5b21b6;display:flex;align-items:center;gap:6px}
+.ai-box h4 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#7c3aed}
+.ai-box.occ h4 .dot{background:var(--occ)}
+.ai-box.esc h4 .dot{background:var(--esc,#2f9e6b)}
+.ai-box ol,.ai-box ul{margin:0;padding-left:20px}
+.ai-box li{font-size:12.5px;line-height:1.55;margin-bottom:5px}
+.ai-box .m-tag{display:inline-block;font-size:10px;background:#f1eefe;color:#6d28d9;border-radius:4px;padding:1px 5px;margin-right:5px}
+.ai-full{margin-bottom:10px}
+.ai-full h4{margin:0 0 6px;font-size:13px;color:#5b21b6}
+.ai-full p,.ai-full li{font-size:12.5px;line-height:1.55;margin:3px 0}
+.ai-result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px dashed #ddd6fe}
+.ai-source-note{font-size:11px;color:var(--muted);margin-top:8px}
+@media(max-width:900px){.ai-result-grid{grid-template-columns:1fr}}
+@media print{.ai-analyze-bar,.ai-result-actions{display:none}}
