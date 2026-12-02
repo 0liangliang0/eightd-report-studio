@@ -23,9 +23,10 @@ jobs:
       - name: Install JS dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Generate and sync Capacitor iOS project
+      - name: Sync Capacitor iOS web assets
         run: |
-          npx cap add ios
+          # ios 工程已随仓库提交，仅需同步 web 资源；若缺失则现场补建
+          if [ ! -d ios/App ]; then npx cap add ios; fi
           npx cap sync ios
 
       - name: Install CocoaPods
