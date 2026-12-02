@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>8D 报告助手 · 发生面/流出面分析</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">8D</span>
+      <div>
+        <h1>8D 报告助手</h1>
+        <p>客户反馈问题 · 发生面/流出面 · 对策自动生成</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnSample" class="btn ghost" type="button">载入示例</button>
+      <button id="btnClear" class="btn ghost" type="button">清空</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 输入区 -->
+    <section class="panel input-panel">
+      <h2 class="panel-title"><span class="step">1</span> 填写问题信息</h2>
+
+      <label class="field">
+        <span>客户反馈问题 <em>*</em></span>
+        <textarea id="problem" rows="4" placeholder="例：客户反馈外壳表面有划伤，长度约 20mm，发生在运输到货后开箱检查时。"></textarea>
+      </label>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>产品 / 工序</span>
+          <input id="product" type="text" placeholder="例：ABS 外壳 / 装配线">
+        </label>
+        <label class="field">
+          <span>客户 / 发现方</span>
+          <input id="customer" type="text" placeholder="例：XX 客户 IQC">
+        </label>
+        <label class="field">
+          <span>涉及数量</span>
+          <input id="quantity" type="text" placeholder="例：3 台 / 500pcs">
+        </label>
+        <label class="field">
+          <span>发现日期</span>
+          <input id="date" type="text" placeholder="例：2026-12-01">
+        </label>
+      </div>
+
+      <label class="field">
+        <span>调查原因（选填，可多行）</span>
+        <textarea id="causes" rows="5" placeholder="输入你们现场调查到的原因，每行一条，例如：&#10;设备定位块磨损产生毛刺&#10;外观检验缺少限度样品且抽检比例不足&#10;系统会据此自动完善发生面/流出面及对策"></textarea>
+        <small class="hint">系统将识别每条原因所属的 6M 类别（人/机/料/法/测/环）与发生面/流出面倾向，并自动融入分析结果。</small>
+      </label>
+
+      <button id="btnAnalyze" class="btn primary" type="button">生成 8D 分析</button>
+      <p class="disclaimer">内容为工程参考模板，须经质量工程师结合现场数据核实、授权后生效。</p>
+    </section>
+
+    <!-- 结果区 -->
+    <section class="panel result-panel">
+      <div class="result-head">
+        <h2 class="panel-title"><span class="step">2</span> 分析结果</h2>
+        <div class="result-actions">
+          <button id="btnCopy" class="btn ghost small" type="button">复制文本</button>
+          <button id="btnPrint" class="btn ghost small" type="button">打印 / 存PDF</button>
+        </div>
+      </div>
+
+      <div id="empty" class="empty-state">
+        <div class="empty-icon">📋</div>
+        <p>填写左侧客户反馈问题后点击「生成 8D 分析」</p>
+        <p class="sub">将自动给出发生面、流出面、发生面对策、流出面对策与后续改善。</p>
+      </div>
+
+      <div id="result" class="result" style="display:none;"></div>
+    </section>
+  </main>
+
+  <footer class="footer">8D 报告助手 · 基于 8D / 5Why / 鱼骨图(6M) 规则引擎 · 离线可用</footer>
+
+  <script src="js/knowledge.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

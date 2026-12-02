@@ -1,0 +1,17 @@
+{
+  "name": "eightd-report-studio",
+  "version": "1.0.0",
+  "description": "8D 报告助手 - 客户反馈问题的发生面/流出面及对策自动生成，基于 Capacitor 打包 iOS",
+  "private": true,
+  "scripts": {
+    "build:ios": "cap add ios && cap sync ios",
+    "sync": "cap sync"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  }
+}

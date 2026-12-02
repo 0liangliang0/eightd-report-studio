@@ -1,0 +1,72 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install JS dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate and sync Capacitor iOS project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Install CocoaPods
+        run: pod install
+        working-directory: ios/App
+
+      - name: Build unsigned .app (no code signing)
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIED="" \
+            build
+
+      - name: Package unsigned IPA
+        working-directory: ios/App
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "App.app" -type d | head -n 1)
+          echo "APP_PATH=$APP_PATH"
+          if [ -z "$APP_PATH" ]; then echo "::error::App.app not found"; exit 1; fi
+          rm -rf IPA Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/App.app
+          zip -qry 8DReportAssistant.ipa Payload
+          ls -lh 8DReportAssistant.ipa
+
+      - name: Create Release and upload IPA
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ipa-latest
+          name: 8D报告助手 · 未签名 IPA
+          body: |
+            自动构建的未签名 IPA（8D 报告助手）。
+            未签名 IPA 无法直接安装到未越狱 iPhone，请自行签名/分发。
+            构建时间：${{ github.event.head_commit.timestamp }}
+          files: ios/App/8DReportAssistant.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

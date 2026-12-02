@@ -1,0 +1,9 @@
+{
+  "appId": "com.eightdstudio.report",
+  "appName": "8D报告助手",
+  "webDir": "www",
+  "loggingBehavior": "debug",
+  "ios": {
+    "contentInset": "always"
+  }
+}
