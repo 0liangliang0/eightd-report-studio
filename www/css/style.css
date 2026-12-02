@@ -236,3 +236,4 @@ select.field-select{width:100%}
 .ai-source-note{font-size:11px;color:var(--muted);margin-top:8px}
 @media(max-width:900px){.ai-result-grid{grid-template-columns:1fr}}
 @media print{.ai-analyze-bar,.ai-result-actions{display:none}}
+@media(max-width:700px){.tabs{overflow-x:auto;flex-wrap:nowrap}.tab{flex:0 0 auto;min-width:100px;font-size:12px;white-space:nowrap}}

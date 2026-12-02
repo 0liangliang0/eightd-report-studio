@@ -156,6 +156,7 @@
     if (!result) { toast('分析失败，请检查输入', true); return; }
     render(result);
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
+    $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
     renderProgress(); renderApproval(); renderTools(); renderSimilar();
     switchTab('report');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -180,6 +181,7 @@
     FIELDS.forEach(f => { if ($(f)) $(f).value = ''; });
     $('result').style.display = 'none'; $('empty').style.display = 'block';
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
+    $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
     $('aiResultPanel').style.display = 'none'; currentAiAnalysis = null;
     currentResult = null; toast('已清空');
   });
@@ -286,18 +288,20 @@
     if (!result) { toast('生成失败，请检查输入', true); return; }
     render(result); renderProgress(); renderApproval(); renderTools(); renderSimilar();
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
+    $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
     switchTab('report'); window.scrollTo({ top: 0, behavior: 'smooth' });
     toast('已应用 AI 分析并生成 8D 报告');
   });
 
   /* ---------- 审查 ---------- */
-  function renderReview(data, title, isAi) {
+  function renderReview(data, title, isAi, targetId, emptyId) {
     const color = v => v == null ? '#6b7688' : v >= 85 ? '#2f9e6b' : v >= 60 ? '#d18b1a' : '#e8524a';
     const issues = (data.issues || []).map(i => {
       const lv = { error: ['严重', 'err'], warn: ['警告', 'warn'], info: ['提示', 'info'] }[i.level] || ['提示', 'info'];
       return `<div class="issue ${lv[1]}"><span class="issue-lv">${lv[0]}</span><span class="issue-field">${esc(i.field)}</span><span>${esc(i.msg)}</span>${i.source === 'ai' ? '<span class="ai-tag">AI</span>' : ''}</div>`;
     }).join('');
-    $('reviewResult').innerHTML = `
+    const target = $(targetId || 'reviewResult'), empty = $(emptyId || 'reviewEmpty');
+    target.innerHTML = `
       <div class="review-card">
         <div class="review-score">
           <div class="score-ring" style="border-color:${color(data.score)}">${data.score == null ? '—' : data.score}</div>
@@ -307,7 +311,7 @@
         </div>
         <div class="issue-list">${issues || '<p class="hint">未发现问题。</p>'}</div>
       </div>`;
-    $('reviewResult').style.display = 'block'; $('reviewEmpty').style.display = 'none';
+    target.style.display = 'block'; if (empty) empty.style.display = 'none';
   }
   $('btnLocalReview').addEventListener('click', function () {
     if (!needResult()) { switchTab('report'); return; }
@@ -318,7 +322,7 @@
     const btn = this; btn.disabled = true; btn.textContent = '🤖 AI 审查中…';
     try {
       const data = await Review.aiReview(currentResult);
-      renderReview(data, '联网 AI 审查', true);
+      renderReview(data, '联网 AI 审查', true, 'aiReviewResult', 'aiReviewEmpty');
       toast('AI 审查完成');
     } catch (e) {
       toast(e.message || 'AI 审查失败', true);
