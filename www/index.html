@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>8D 报告助手 · 发生面/流出面分析</title>
+  <title>8D 报告助手 · 专业版</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -11,79 +11,180 @@
     <div class="brand">
       <span class="logo">8D</span>
       <div>
-        <h1>8D 报告助手</h1>
-        <p>客户反馈问题 · 发生面/流出面 · 对策自动生成</p>
+        <h1>8D 报告助手 <span class="ver">专业版</span></h1>
+        <p>发生面/流出面分析 · 本地审查 · AI 审查</p>
       </div>
     </div>
     <div class="topbar-actions">
-      <button id="btnSample" class="btn ghost" type="button">载入示例</button>
+      <button id="btnHistory" class="btn ghost" type="button">历史报告</button>
+      <button id="btnAiSettings" class="btn ghost" type="button">AI 设置</button>
+      <button id="btnSample" class="btn ghost" type="button">示例</button>
       <button id="btnClear" class="btn ghost" type="button">清空</button>
     </div>
   </header>
 
+  <nav class="tabs">
+    <button class="tab active" data-tab="input" type="button">① 填写信息</button>
+    <button class="tab" data-tab="report" type="button">② 生成报告</button>
+    <button class="tab" data-tab="review" type="button">③ 报告审查</button>
+  </nav>
+
   <main class="layout">
-    <!-- 输入区 -->
-    <section class="panel input-panel">
-      <h2 class="panel-title"><span class="step">1</span> 填写问题信息</h2>
-
-      <label class="field">
-        <span>客户反馈问题 <em>*</em></span>
-        <textarea id="problem" rows="4" placeholder="例：客户反馈外壳表面有划伤，长度约 20mm，发生在运输到货后开箱检查时。"></textarea>
-      </label>
-
-      <div class="grid-2">
-        <label class="field">
-          <span>产品 / 工序</span>
-          <input id="product" type="text" placeholder="例：ABS 外壳 / 装配线">
-        </label>
-        <label class="field">
-          <span>客户 / 发现方</span>
-          <input id="customer" type="text" placeholder="例：XX 客户 IQC">
-        </label>
-        <label class="field">
-          <span>涉及数量</span>
-          <input id="quantity" type="text" placeholder="例：3 台 / 500pcs">
-        </label>
-        <label class="field">
-          <span>发现日期</span>
-          <input id="date" type="text" placeholder="例：2026-12-01">
-        </label>
-      </div>
-
-      <label class="field">
-        <span>调查原因（选填，可多行）</span>
-        <textarea id="causes" rows="5" placeholder="输入你们现场调查到的原因，每行一条，例如：&#10;设备定位块磨损产生毛刺&#10;外观检验缺少限度样品且抽检比例不足&#10;系统会据此自动完善发生面/流出面及对策"></textarea>
-        <small class="hint">系统将识别每条原因所属的 6M 类别（人/机/料/法/测/环）与发生面/流出面倾向，并自动融入分析结果。</small>
-      </label>
-
-      <button id="btnAnalyze" class="btn primary" type="button">生成 8D 分析</button>
-      <p class="disclaimer">内容为工程参考模板，须经质量工程师结合现场数据核实、授权后生效。</p>
-    </section>
-
-    <!-- 结果区 -->
-    <section class="panel result-panel">
-      <div class="result-head">
-        <h2 class="panel-title"><span class="step">2</span> 分析结果</h2>
-        <div class="result-actions">
-          <button id="btnCopy" class="btn ghost small" type="button">复制文本</button>
-          <button id="btnPrint" class="btn ghost small" type="button">打印 / 存PDF</button>
+    <!-- ============ 输入页 ============ -->
+    <section class="tab-page active" id="page-input">
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">A</span> 报告基本信息</h2>
+        <div class="grid-3">
+          <label class="field"><span>报告编号</span><input id="reportNo" type="text" placeholder="留空自动生成"></label>
+          <label class="field"><span>公司 / 组织</span><input id="company" type="text" placeholder="例：XX 精密制造有限公司"></label>
+          <label class="field"><span>责任部门</span><input id="department" type="text" placeholder="例：质量部"></label>
+          <label class="field"><span>客户 / 发现方 <em>*</em></span><input id="customer" type="text" placeholder="例：XX 客户 IQC"></label>
+          <label class="field"><span>发现日期</span><input id="date" type="text" placeholder="例：2026-12-01"></label>
+          <label class="field"><span>严重度</span><select id="severity"><option value="">请选择</option><option>致命</option><option>严重</option><option>一般</option><option>轻微</option></select></label>
         </div>
       </div>
 
-      <div id="empty" class="empty-state">
-        <div class="empty-icon">📋</div>
-        <p>填写左侧客户反馈问题后点击「生成 8D 分析」</p>
-        <p class="sub">将自动给出发生面、流出面、发生面对策、流出面对策与后续改善。</p>
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">B</span> 产品与问题</h2>
+        <label class="field">
+          <span>客户反馈问题 <em>*</em></span>
+          <textarea id="problem" rows="4" placeholder="例：客户反馈外壳表面有划伤，长度约 20mm，发生在运输到货后开箱检查时。"></textarea>
+        </label>
+        <div class="grid-3">
+          <label class="field"><span>产品 / 工序</span><input id="product" type="text" placeholder="例：ABS 外壳 / 装配线"></label>
+          <label class="field"><span>型号规格</span><input id="model" type="text" placeholder="例：X100-A"></label>
+          <label class="field"><span>批次</span><input id="batch" type="text" placeholder="例：LOT-20261128-02"></label>
+          <label class="field"><span>涉及数量</span><input id="quantity" type="text" placeholder="例：3 台 / 500pcs"></label>
+          <label class="field"><span>组长</span><input id="leader" type="text" placeholder="例：张工"></label>
+          <label class="field"><span>完成期限</span><input id="dueDate" type="text" placeholder="例：2026-12-15"></label>
+        </div>
+        <label class="field"><span>团队成员（逗号分隔）</span><input id="team" type="text" placeholder="例：李生产, 王工艺, 陈检验, 刘设备"></label>
       </div>
 
-      <div id="result" class="result" style="display:none;"></div>
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">C</span> 原因与措施</h2>
+        <label class="field">
+          <span>调查原因（选填，可多行）</span>
+          <textarea id="causes" rows="5" placeholder="输入现场调查到的原因，每行一条，例如：&#10;设备定位块磨损产生毛刺&#10;外观检验缺少限度样品且抽检比例不足"></textarea>
+          <small class="hint">系统按 6M（人机料法测环）归类并判断发生面/流出面倾向，自动融入分析。</small>
+        </label>
+        <div class="grid-2">
+          <label class="field">
+            <span>发生面对策（选填，覆盖自动生成）</span>
+            <textarea id="occActions" rows="3" placeholder="每行一条，留空则使用系统生成"></textarea>
+          </label>
+          <label class="field">
+            <span>流出面对策（选填，覆盖自动生成）</span>
+            <textarea id="escActions" rows="3" placeholder="每行一条，留空则使用系统生成"></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">D</span> 验证、签核与附件</h2>
+        <label class="field">
+          <span>D3 临时遏制措施（选填）</span>
+          <textarea id="containment" rows="2" placeholder="留空则使用系统生成的标准遏制措施"></textarea>
+        </label>
+        <label class="field">
+          <span>D6 实施与验证（选填）</span>
+          <textarea id="verification" rows="2" placeholder="例：改善后连续生产 3 批共 1500 件，划伤不良由 2.1% 降至 0，Cpk=1.67"></textarea>
+        </label>
+        <div class="grid-3">
+          <label class="field"><span>编制</span><input id="signMaker" type="text" placeholder="签名"></label>
+          <label class="field"><span>审核</span><input id="signChecker" type="text" placeholder="签名"></label>
+          <label class="field"><span>批准</span><input id="signApprover" type="text" placeholder="签名"></label>
+        </div>
+        <label class="field"><span>附件说明</span><input id="attachment" type="text" placeholder="例：问题照片3张、检测报告1份、限度样品照片"></label>
+      </div>
+
+      <div class="sticky-action">
+        <button id="btnAnalyze" class="btn primary big" type="button">生成 8D 分析 →</button>
+        <button id="btnSaveDraft" class="btn ghost" type="button">保存草稿</button>
+      </div>
+    </section>
+
+    <!-- ============ 报告页 ============ -->
+    <section class="tab-page" id="page-report">
+      <div class="panel">
+        <div class="result-head">
+          <h2 class="panel-title"><span class="step">2</span> 8D 报告</h2>
+          <div class="result-actions">
+            <button id="btnCopy" class="btn ghost small" type="button">复制文本</button>
+            <button id="btnMd" class="btn ghost small" type="button">导出 MD</button>
+            <button id="btnWord" class="btn ghost small" type="button">导出 Word</button>
+            <button id="btnPrint" class="btn ghost small" type="button">打印/PDF</button>
+            <button id="btnGoReview" class="btn primary small" type="button">去审查 →</button>
+          </div>
+        </div>
+        <div id="empty" class="empty-state">
+          <div class="empty-icon">📋</div>
+          <p>请先在「填写信息」页输入客户反馈问题并生成分析</p>
+        </div>
+        <div id="result" class="result" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- ============ 审查页 ============ -->
+    <section class="tab-page" id="page-review">
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">3</span> 报告审查</h2>
+        <p class="hint" style="margin-bottom:16px;">本地审查离线可用，检查完整性与逻辑；AI 审查需先在右上角「AI 设置」配置兼容 OpenAI 的接口。</p>
+        <div class="review-actions">
+          <button id="btnLocalReview" class="btn ghost" type="button">🔍 本地规则审查</button>
+          <button id="btnAiReview" class="btn ghost" type="button">🤖 联网 AI 审查</button>
+          <button id="btnSaveReport" class="btn ghost" type="button">💾 存档此报告</button>
+        </div>
+        <div id="reviewEmpty" class="empty-state small-empty">
+          <div class="empty-icon">✅</div>
+          <p>生成报告后点击上方按钮进行审查</p>
+        </div>
+        <div id="reviewResult" style="display:none;"></div>
+      </div>
     </section>
   </main>
 
-  <footer class="footer">8D 报告助手 · 基于 8D / 5Why / 鱼骨图(6M) 规则引擎 · 离线可用</footer>
+  <!-- AI 设置弹窗 -->
+  <div id="aiModal" class="modal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-head"><h3>AI 审查设置</h3><button id="aiModalClose" class="icon-btn" type="button">×</button></div>
+      <div class="modal-body">
+        <label class="field"><span>服务商预设</span>
+          <select id="aiPreset">
+            <option value="openai">OpenAI</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="zhipu">智谱 GLM</option>
+            <option value="moonshot">Moonshot</option>
+            <option value="custom">自定义</option>
+          </select>
+        </label>
+        <label class="field"><span>API 地址</span><input id="aiEndpoint" type="text" placeholder="https://api.openai.com/v1/chat/completions"></label>
+        <label class="field"><span>模型名称</span><input id="aiModel" type="text" placeholder="gpt-4o-mini"></label>
+        <label class="field"><span>API Key</span><input id="aiKey" type="password" placeholder="sk-..."></label>
+        <p class="hint">密钥仅保存在本机浏览器本地存储中，不会上传到任何服务器（除你配置的 AI 接口）。</p>
+      </div>
+      <div class="modal-foot">
+        <button id="btnAiTest" class="btn ghost" type="button">测试连接</button>
+        <button id="btnAiSave" class="btn primary" type="button" style="width:auto;">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史报告弹窗 -->
+  <div id="historyModal" class="modal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-head"><h3>历史报告</h3><button id="historyModalClose" class="icon-btn" type="button">×</button></div>
+      <div class="modal-body"><div id="historyList"></div></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" style="display:none;"></div>
+
+  <footer class="footer">8D 报告助手 · 专业版 · 8D/5Why/6M 规则引擎 + 本地审查 + AI 审查 · 离线可用</footer>
 
   <script src="js/knowledge.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/review.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
