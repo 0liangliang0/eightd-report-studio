@@ -28,6 +28,12 @@ jobs:
           if [ ! -d ios/App ]; then npx cap add ios; fi
           npx cap sync ios
 
+      - name: Raise deployment target to iOS 15 (required by Xcode 27)
+        working-directory: ios/App
+        run: |
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' App.xcodeproj/project.pbxproj
+          grep -c 'IPHONEOS_DEPLOYMENT_TARGET = 15.0' App.xcodeproj/project.pbxproj
+
       - name: Install CocoaPods
         run: pod install
         working-directory: ios/App
@@ -44,6 +50,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             PROVISIONING_PROFILE_SPECIFIED="" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             build
 
       - name: Package unsigned IPA
