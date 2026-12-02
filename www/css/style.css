@@ -163,3 +163,49 @@ select.field-select{width:100%}
 @media(max-width:900px){.grid-3{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.grid-3{grid-template-columns:1fr}.sign-table{flex-direction:column}.sticky-action{position:static}}
 @media print{.tabs,.topbar,.footer,.result-actions,.sticky-action,.tab-page:not(#page-report){display:none!important}.tab-page{display:block!important;margin:0;padding:0}}
+
+/* ============ V3 功能样式 ============ */
+.deadline-banner{padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;margin-bottom:14px}
+.deadline-banner.safe{background:#eaf8f1;color:#2f9e6b;border:1px solid #cdeadd}
+.deadline-banner.warn{background:#fff8e6;color:#a86a10;border:1px solid #f0d98a}
+.deadline-banner.danger{background:#fff1f0;color:#c0392b;border:1px solid #f6d4d1}
+.deadline-banner.none{background:#f7f9ff;color:var(--muted);border:1px solid var(--line);font-weight:400}
+.progress-bar-wrap{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.progress-bar{flex:1;height:12px;background:#eef1f7;border-radius:8px;overflow:hidden;position:relative}
+.progress-bar>span{display:block;height:100%;background:linear-gradient(90deg,#2f6df6,#2f9e6b);transition:width .3s}
+.progress-text{font-size:12px;color:var(--muted);white-space:nowrap}
+.step-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.step-card{border:2px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;transition:.15s;background:#fff}
+.step-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.step-card.done{border-color:#2f9e6b;background:#eaf8f1}
+.step-card.doing{border-color:#d18b1a;background:#fff8e6}
+.step-card .d-badge{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#eef1f7;font-weight:800;font-size:13px;margin-bottom:6px}
+.step-card.done .d-badge{background:#2f9e6b;color:#fff}
+.step-card.doing .d-badge{background:#d18b1a;color:#fff}
+.step-card h4{margin:0 0 4px;font-size:13px}
+.step-card p{margin:0;font-size:11px;color:var(--muted);line-height:1.4}
+.step-card .state{font-size:10px;font-weight:700;margin-top:6px;display:block}
+.step-card.done .state{color:#2f9e6b}.step-card.doing .state{color:#d18b1a}.step-card .state{color:#9aa4b4}
+.tool-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tool-tab{padding:8px 14px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:13px;cursor:pointer;color:var(--muted)}
+.tool-tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.tool-stage{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fbfcfe;min-height:200px;overflow:auto}
+.tool-stage svg{max-width:100%}
+.approval-box{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.approval-box .badge{display:inline-block;padding:3px 12px;border-radius:20px;font-size:12px;font-weight:700;color:#fff}
+.badge.draft{background:#9aa4b4}.badge.submitted{background:#d18b1a}.badge.approved{background:#2f9e6b}.badge.rejected{background:#e8524a}
+.approval-box p{margin:8px 0 0;font-size:12.5px}
+.approval-actions{display:flex;gap:8px;flex-wrap:wrap}
+.approval-log{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.approval-log div{font-size:11.5px;color:var(--muted);margin:3px 0}
+.demo-item{border:1px solid var(--line);border-radius:9px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.demo-item h4{margin:0 0 3px;font-size:13px}.demo-item p{margin:0;font-size:11px;color:var(--muted)}
+.evidence-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.evidence-item{position:relative;width:96px;height:96px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.evidence-item img{width:100%;height:100%;object-fit:cover}
+.evidence-item .del{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;cursor:pointer;font-size:13px;line-height:1}
+@media(max-width:900px){.step-cards{grid-template-columns:repeat(2,1fr)}}
+@media print{.tool-tabs,.approval-actions,.step-cards{display:none}}
+.report-viz{margin-bottom:12px;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}
+.evidence-report{display:flex;flex-wrap:wrap;gap:8px}
+.evidence-report img{width:140px;height:100px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}

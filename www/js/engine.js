@@ -104,6 +104,24 @@ const Engine = (function () {
       signApprover: String(input.signApprover || '').trim()
     };
 
+    // 5W2H 结构化字段（用户填写优先，否则从 meta 推导）
+    const w = input.w2h || {};
+    const w2h = {
+      what: String(w.what || '').trim() || problem,
+      where: String(w.where || '').trim() || [meta.product, meta.model, meta.batch].filter(Boolean).join(' / '),
+      when: String(w.when || '').trim() || meta.date,
+      who: String(w.who || '').trim() || meta.customer,
+      why: String(w.why || '').trim() || '待 D4 根因分析确认',
+      how: String(w.how || '').trim() || '客户反馈 / 检验发现',
+      howMuch: String(w.howMuch || '').trim() || meta.quantity
+    };
+
+    // 多媒体证据（base64 图片）
+    const evidence = Array.isArray(input.evidence) ? input.evidence.slice(0, 9) : [];
+
+    // 审批状态
+    const approval = input.approval || { status: 'draft', history: [] };
+
     const occurrence = buildSideBlock(defect.occurrence, '发生面', causeObjs[0]);
     const escape = buildSideBlock(defect.escape, '流出面', causeObjs.find(c => c.side === 'escape'));
 
@@ -118,7 +136,7 @@ const Engine = (function () {
       d1: meta.leader
         ? '组长：' + meta.leader + '；成员：' + (meta.team || '质量/生产/工程/采购代表') + '。'
         : '小组：质量工程师(组长)、生产主管、工艺工程师、设备工程师、检验员，必要时供应商代表。',
-      d2: describeProblem(problem, meta),
+      d2: describeProblem(problem, meta, w2h),
       d3: String(input.containment || '').trim() ||
         '对在制品、库存品、在途品进行隔离与100%筛选；追溯同批次产品并暂停可疑批次出货，直到永久措施验证通过。',
       d4: { occurrence, escape, whyChain: defect.whyChain },
@@ -134,17 +152,21 @@ const Engine = (function () {
       userCauses: causeObjs, occurrence, escape,
       occActions: occActionList, escActions: escActionList,
       improvement: defect.improvement, whyChain: defect.whyChain,
+      w2h, evidence, approval,
       report, generatedAt: new Date().toLocaleString('zh-CN')
     };
   }
 
-  function describeProblem(problem, meta) {
+  function describeProblem(problem, meta, w2h) {
+    w2h = w2h || {};
     return [
-      'What（什么）：' + problem,
-      'Who（客户/发现）：' + (meta.customer || '待补充'),
-      'When（何时）：' + (meta.date || '待补充'),
-      'Where（何处）：' + ([meta.product, meta.model, meta.batch].filter(Boolean).join(' / ') || '待补充'),
-      'How many（数量）：' + (meta.quantity || '待补充'),
+      'What（什么）：' + (w2h.what || problem),
+      'Who（谁/客户）：' + (w2h.who || meta.customer || '待补充'),
+      'When（何时）：' + (w2h.when || meta.date || '待补充'),
+      'Where（何处）：' + (w2h.where || [meta.product, meta.model, meta.batch].filter(Boolean).join(' / ') || '待补充'),
+      'Why（为何）：' + (w2h.why || '待 D4 根因分析确认'),
+      'How（如何发现）：' + (w2h.how || '客户反馈 / 检验发现'),
+      'How many（数量）：' + (w2h.howMuch || meta.quantity || '待补充'),
       'Why（影响）：' + (meta.severity ? '严重度：' + meta.severity : '影响客户使用/满意度，需启动 8D 纠正。')
     ];
   }

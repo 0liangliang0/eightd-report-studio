@@ -99,6 +99,15 @@
         <div class="d-head"><span class="d-code">D8</span> 团队总结与表彰</div>
         <div class="d-body"><p>${esc(r.d8)}</p></div>
       </div>
+      <div class="d-block viz-in-report">
+        <div class="d-head"><span class="d-code">📊</span> 根因可视化（鱼骨图 / 5Why 阶梯）</div>
+        <div class="d-body">
+          <div class="report-viz">${Viz.fishboneSVG(result.problem, fishboneGroups(result))}</div>
+          <div class="report-viz">${Viz.whyLadderSVG(result.report.d4.whyChain)}</div>
+        </div>
+      </div>
+      ${result.evidence && result.evidence.length ? `<div class="d-block"><div class="d-head"><span class="d-code">📷</span> 证据图片（${result.evidence.length}）</div>
+        <div class="d-body"><div class="evidence-report">${result.evidence.map((src,i) => `<img src="${src}" alt="证据${i+1}">`).join('')}</div></div></div>` : ''}
       <div class="sign-table">
         <div><span>编制</span><b>${esc(m.signMaker || '________')}</b></div>
         <div><span>审核</span><b>${esc(m.signChecker || '________')}</b></div>
@@ -114,12 +123,26 @@
   /* ---------- 输入收集 ---------- */
   const FIELDS = ['reportNo','company','department','customer','date','severity','problem','product','model','batch',
     'quantity','leader','dueDate','team','causes','occActions','escActions','containment','verification',
-    'signMaker','signChecker','signApprover','attachment'];
+    'signMaker','signChecker','signApprover','attachment',
+    'w_what','w_where','w_when','w_who','w_why','w_how','w_howMuch'];
+  let currentEvidence = [];
   function collectInput() {
-    const o = {}; FIELDS.forEach(f => { o[f] = $(f) ? $(f).value : ''; }); return o;
+    const o = {}; FIELDS.forEach(f => { o[f] = $(f) ? $(f).value : ''; });
+    o.w2h = {
+      what: $('w_what').value, where: $('w_where').value, when: $('w_when').value,
+      who: $('w_who').value, why: $('w_why').value, how: $('w_how').value, howMuch: $('w_howMuch').value
+    };
+    o.evidence = currentEvidence.slice();
+    // 保留审批状态
+    if (currentResult && currentResult.approval) o.approval = currentResult.approval;
+    return o;
   }
   function fillInput(data) {
     FIELDS.forEach(f => { if ($(f) && data[f] != null) $(f).value = data[f]; });
+    const w = data.w2h || {};
+    const map = { w_what:'what', w_where:'where', w_when:'when', w_who:'who', w_why:'why', w_how:'how', w_howMuch:'howMuch' };
+    Object.keys(map).forEach(id => { if ($(id) && w[map[id]] != null) $(id).value = w[map[id]]; });
+    if (Array.isArray(data.evidence)) { currentEvidence = data.evidence.slice(); renderEvidence(); }
   }
 
   /* ---------- 生成 ---------- */
@@ -130,6 +153,7 @@
     if (!result) { toast('分析失败，请检查输入', true); return; }
     render(result);
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
+    renderProgress(); renderApproval(); renderTools(); renderSimilar();
     switchTab('report');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     toast('8D 分析已生成');
@@ -299,6 +323,189 @@
     finally { btn.disabled = false; btn.textContent = '测试连接'; }
   });
 
+  /* ================= V3 新增功能 ================= */
+
+  /* ---- 进度看板 ---- */
+  const STEPS = [
+    { d:'D1', name:'建立团队', desc:'成员/分工/审核人' },
+    { d:'D2', name:'描述问题', desc:'5W2H 结构化' },
+    { d:'D3', name:'临时遏制', desc:'止损动作/验证' },
+    { d:'D4', name:'根因分析', desc:'发生面/流出面/5Why' },
+    { d:'D5', name:'永久措施', desc:'对策/责任人/期限' },
+    { d:'D6', name:'实施验证', desc:'效果数据/CPK' },
+    { d:'D7', name:'预防再发', desc:'标准化/横展' },
+    { d:'D8', name:'总结表彰', desc:'经验/关闭' }
+  ];
+  const PROGRESS_KEY = 'eightd_progress';
+  function getProgress() { try { return JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch (e) { return {}; } }
+  function saveProgress(p) { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); }
+  function renderProgress() {
+    const p = getProgress();
+    const doneCount = STEPS.filter(s => p[s.d]).length;
+    $('progressBar').innerHTML = `<span style="width:${doneCount / 8 * 100}%"></span>`;
+    $('progressText').textContent = doneCount + ' / 8 完成';
+    $('stepCards').innerHTML = STEPS.map(s => {
+      const done = !!p[s.d];
+      const cls = done ? 'done' : '';
+      const state = done ? '已完成' : '未开始';
+      return `<div class="step-card ${cls}" data-step="${s.d}">
+        <span class="d-badge">${s.d}</span><h4>${s.name}</h4><p>${s.desc}</p>
+        <span class="state">${state}</span></div>`;
+    }).join('');
+    renderDeadline();
+  }
+  $('stepCards').addEventListener('click', function (e) {
+    const card = e.target.closest('.step-card'); if (!card) return;
+    const d = card.dataset.step, p = getProgress();
+    p[d] = !p[d]; saveProgress(p); renderProgress();
+    toast(d + (p[d] ? ' 已标记完成' : ' 已取消完成'));
+  });
+  function renderDeadline() {
+    const el = $('deadlineBanner');
+    const due = currentResult && currentResult.meta.dueDate ? currentResult.meta.dueDate : ($('dueDate') ? $('dueDate').value : '');
+    if (!due) { el.className = 'deadline-banner none'; el.textContent = '未设置完成期限——设置后将自动显示倒计时与超期预警。'; return; }
+    const m = String(due).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (!m) { el.className = 'deadline-banner none'; el.textContent = '完成期限：' + due; return; }
+    const target = new Date(+m[1], +m[2] - 1, +m[3]);
+    const days = Math.ceil((target - new Date()) / 86400000);
+    if (days < 0) { el.className = 'deadline-banner danger'; el.textContent = `⚠ 已超期 ${Math.abs(days)} 天（期限 ${due}）——请立即推进整改闭环。`; }
+    else if (days <= 3) { el.className = 'deadline-banner warn'; el.textContent = `⏰ 距期限仅剩 ${days} 天（${due}）——请加快进度。`; }
+    else { el.className = 'deadline-banner safe'; el.textContent = `✓ 距完成期限还有 ${days} 天（${due}）。`; }
+  }
+
+  /* ---- 质量工具 ---- */
+  let currentTool = 'fishbone';
+  function fishboneGroups(result) {
+    const groups = [];
+    const push = (mKey, label) => {
+      const items = result.report.d4.occurrence.items.filter(x => x.m === mKey).map(x => x.cause);
+      groups.push({ label, items: items.length ? items : ['—'] });
+    };
+    push('man','人 Man'); push('machine','机 Machine'); push('material','料 Material');
+    push('method','法 Method'); push('measurement','测 Measurement'); push('environment','环 Environment');
+    return groups;
+  }
+  function renderTools() {
+    const stage = $('toolStage');
+    if (!currentResult) { stage.innerHTML = '<p class="hint">请先生成 8D 分析报告</p>'; return; }
+    if (currentTool === 'fishbone') {
+      stage.innerHTML = Viz.fishboneSVG(currentResult.problem, fishboneGroups(currentResult));
+    } else if (currentTool === 'why') {
+      stage.innerHTML = Viz.whyLadderSVG(currentResult.report.d4.whyChain);
+    } else if (currentTool === 'pareto') {
+      const h = getHistory(), counts = {};
+      h.forEach(r => { const c = r.category || '未分类'; counts[c] = (counts[c] || 0) + 1; });
+      const data = Object.keys(counts).map(k => ({ label:k, value:counts[k] }));
+      stage.innerHTML = Viz.paretoSVG(data);
+    }
+  }
+  document.querySelectorAll('.tool-tab').forEach(b => b.addEventListener('click', function () {
+    document.querySelectorAll('.tool-tab').forEach(x => x.classList.toggle('active', x === this));
+    currentTool = this.dataset.tool; renderTools();
+  }));
+
+  /* ---- 审核闭环 ---- */
+  function renderApproval() {
+    const box = $('approvalBox');
+    if (!currentResult) { box.innerHTML = '<p class="hint">请先生成报告</p>'; return; }
+    const a = currentResult.approval || { status:'draft', history:[] };
+    const label = { draft:'草稿', submitted:'待审核', approved:'已批准', rejected:'已驳回' }[a.status] || '草稿';
+    const log = (a.history || []).map(h => `<div>· ${esc(h.time)} — ${esc(h.action)}${h.note ? '：' + esc(h.note) : ''}</div>`).join('');
+    box.innerHTML = `<span class="badge ${a.status}">${label}</span>
+      <p>${a.status === 'approved' ? '报告已批准，可归档交付。' : a.status === 'rejected' ? '报告被驳回，请按意见修改后重新提交。' : a.status === 'submitted' ? '报告已提交，等待审核。' : '报告为草稿状态，可提交审核。'}</p>
+      <div class="approval-log">${log || '<div>暂无审核记录</div>'}</div>`;
+    $('btnSubmitApproval').disabled = a.status === 'submitted' || a.status === 'approved';
+    $('btnApprove').disabled = a.status !== 'submitted';
+    $('btnReject').disabled = a.status !== 'submitted';
+  }
+  function updateApproval(action, note) {
+    if (!currentResult) { toast('请先生成报告', true); return; }
+    const a = currentResult.approval || { status:'draft', history:[] };
+    a.history = a.history || [];
+    a.history.push({ time:new Date().toLocaleString('zh-CN'), action, note:note || '' });
+    a.status = action === '提交审核' ? 'submitted' : action === '批准' ? 'approved' : 'rejected';
+    currentResult.approval = a;
+    renderApproval(); toast('已' + action);
+  }
+  $('btnSubmitApproval').addEventListener('click', () => updateApproval('提交审核'));
+  $('btnApprove').addEventListener('click', () => updateApproval('批准'));
+  $('btnReject').addEventListener('click', () => { $('rejectBox').style.display = 'block'; });
+  $('btnConfirmReject').addEventListener('click', () => {
+    const reason = $('rejectReason').value, note = $('rejectNote').value.trim();
+    const full = [reason, note].filter(Boolean).join('：');
+    if (!full) { toast('请填写驳回原因', true); return; }
+    updateApproval('驳回', full); $('rejectBox').style.display = 'none';
+    $('rejectReason').value = ''; $('rejectNote').value = '';
+  });
+
+  /* ---- 示范案例库 & 相似推荐 ---- */
+  function renderDemos() {
+    $('demoList').innerHTML = DEMOS.map(d => `
+      <div class="demo-item"><div><h4>${esc(d.title)}</h4><p>${esc(d.category)} · ${esc(d.note)}</p></div>
+      <button class="btn small" data-demo="${d.id}" type="button">载入</button></div>`).join('');
+  }
+  $('demoList').addEventListener('click', function (e) {
+    const id = e.target.getAttribute('data-demo'); if (!id) return;
+    const d = DEMOS.find(x => x.id === id); if (!d) return;
+    fillInput(d.input);
+    const result = Engine.analyze(collectInput());
+    render(result); renderProgress(); renderApproval(); renderTools(); renderSimilar();
+    switchTab('input'); window.scrollTo({ top:0, behavior:'smooth' }); toast('示范案例已载入');
+  });
+  function renderSimilar() {
+    const el = $('similarList'), h = getHistory();
+    if (!h.length || !currentResult) { el.innerHTML = '<p class="hint">存档报告后，在此按缺陷类型推荐相似案例。</p>'; return; }
+    const cat = currentResult.defect.category;
+    const sim = h.filter(r => r.category === cat && r.no !== currentResult.meta.reportNo).slice(0, 5);
+    el.innerHTML = sim.length ? sim.map(r => `
+      <div class="demo-item"><div><h4>${esc(r.no)}</h4><p>${esc(r.problem.slice(0,50))}…</p></div>
+      <button class="btn small" data-sim="${r.id}" type="button">查看</button></div>`).join('')
+      : '<p class="hint">暂无相同类型的历史案例。</p>';
+  }
+  $('similarList').addEventListener('click', function (e) {
+    const id = e.target.getAttribute('data-sim'); if (!id) return;
+    const h = getHistory(), r = h.find(x => x.id == id);
+    if (r) { fillInput(r.input || {}); render(r.result); renderProgress(); renderApproval(); renderTools(); switchTab('report'); toast('历史案例已载入'); }
+  });
+
+  /* ---- 多媒体证据 ---- */
+  function renderEvidence() {
+    $('evidenceList').innerHTML = currentEvidence.map((src, i) => `
+      <div class="evidence-item"><img src="${src}" alt="证据${i+1}"><button class="del" data-del-ev="${i}" type="button">×</button></div>`).join('');
+  }
+  $('btnAddEvidence').addEventListener('click', () => $('evidenceInput').click());
+  $('evidenceInput').addEventListener('change', function () {
+    const files = Array.from(this.files || []).filter(f => /^image\//.test(f.type));
+    if (!files.length) return;
+    let pending = files.length;
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 720, scale = Math.min(1, max / Math.max(img.width, img.height));
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          currentEvidence.push(cv.toDataURL('image/jpeg', 0.7));
+          if (--pending === 0) { renderEvidence(); toast('已添加 ' + files.length + ' 张证据图片'); }
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    this.value = '';
+  });
+  $('evidenceList').addEventListener('click', function (e) {
+    const i = e.target.getAttribute('data-del-ev'); if (i == null) return;
+    currentEvidence.splice(+i, 1); renderEvidence(); toast('已删除证据');
+  });
+
+  /* ---- 保存报告时也存审批与进度 ---- */
+  const origSave = $('btnSaveReport');
+  // 存档逻辑已存在，这里在存档后刷新相似列表
+  origSave.addEventListener('click', () => setTimeout(() => { renderSimilar(); renderTools(); }, 100));
+
   /* ---------- Tabs ---------- */
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => {
@@ -311,5 +518,7 @@
       const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
       if (d) fillInput(d);
     } catch (e) { /* ignore */ }
+    renderProgress(); renderDemos(); renderApproval(); renderTools(); renderSimilar();
+    renderDeadline();
   })();
 })();

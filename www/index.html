@@ -25,8 +25,10 @@
 
   <nav class="tabs">
     <button class="tab active" data-tab="input" type="button">① 填写信息</button>
-    <button class="tab" data-tab="report" type="button">② 生成报告</button>
-    <button class="tab" data-tab="review" type="button">③ 报告审查</button>
+    <button class="tab" data-tab="progress" type="button">② 进度看板</button>
+    <button class="tab" data-tab="report" type="button">③ 生成报告</button>
+    <button class="tab" data-tab="tools" type="button">④ 质量工具</button>
+    <button class="tab" data-tab="review" type="button">⑤ 审查归档</button>
   </nav>
 
   <main class="layout">
@@ -81,6 +83,28 @@
       </div>
 
       <div class="panel">
+        <h2 class="panel-title"><span class="step">C2</span> 5W2H 结构化描述（D2）</h2>
+        <p class="hint" style="margin:-8px 0 12px;">七要素逐条填写，留空将自动从上方信息推导。「How many」建议填写不良数/不良率/PPM。</p>
+        <div class="grid-3">
+          <label class="field"><span>What 什么</span><input id="w_what" type="text" placeholder="问题现象"></label>
+          <label class="field"><span>Where 何处</span><input id="w_where" type="text" placeholder="发现地点/工序"></label>
+          <label class="field"><span>When 何时</span><input id="w_when" type="text" placeholder="发现时间"></label>
+          <label class="field"><span>Who 谁</span><input id="w_who" type="text" placeholder="客户/发现方"></label>
+          <label class="field"><span>Why 为何</span><input id="w_why" type="text" placeholder="为何发生（待D4确认）"></label>
+          <label class="field"><span>How 如何发现</span><input id="w_how" type="text" placeholder="检验/客诉等"></label>
+          <label class="field"><span>How much 多少</span><input id="w_howMuch" type="text" placeholder="3台/500pcs/2.1%"></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">C3</span> 多媒体证据（D3/D4）</h2>
+        <p class="hint" style="margin:-8px 0 12px;">上传现场照片/检测图片，自动压缩后存于本机，并嵌入报告形成证据链。</p>
+        <input id="evidenceInput" type="file" accept="image/*" multiple style="display:none;">
+        <button id="btnAddEvidence" class="btn ghost" type="button">＋ 添加图片证据</button>
+        <div id="evidenceList" class="evidence-list"></div>
+      </div>
+
+      <div class="panel">
         <h2 class="panel-title"><span class="step">D</span> 验证、签核与附件</h2>
         <label class="field">
           <span>D3 临时遏制措施（选填）</span>
@@ -125,6 +149,32 @@
       </div>
     </section>
 
+    <!-- ============ 进度看板页 ============ -->
+    <section class="tab-page" id="page-progress">
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">2</span> D1–D8 进度看板</h2>
+        <div id="deadlineBanner" class="deadline-banner"></div>
+        <div class="progress-bar-wrap"><div id="progressBar" class="progress-bar"></div><span id="progressText" class="progress-text">0 / 8 完成</span></div>
+        <div id="stepCards" class="step-cards"></div>
+        <p class="hint">勾选每步完成情况，卡片颜色：亮绿=已完成、橙色=进行中、灰色=未开始。进度自动保存。</p>
+      </div>
+    </section>
+
+    <!-- ============ 质量工具页 ============ -->
+    <section class="tab-page" id="page-tools">
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">4</span> 可视化质量工具</h2>
+        <p class="hint" style="margin-bottom:16px;">基于报告内容自动生成，可打印/截图嵌入报告。需先生成报告。</p>
+        <div class="tool-tabs">
+          <button class="tool-tab active" data-tool="fishbone" type="button">鱼骨图 (6M)</button>
+          <button class="tool-tab" data-tool="why" type="button">5Why 阶梯</button>
+          <button class="tool-tab" data-tool="pareto" type="button">柏拉图统计</button>
+        </div>
+        <div id="toolStage" class="tool-stage"><p class="hint">请先生成 8D 分析报告</p></div>
+        <div id="paretoHint" style="display:none;"><p class="hint">柏拉图基于「历史报告」中已存档问题的缺陷分类自动统计。</p></div>
+      </div>
+    </section>
+
     <!-- ============ 审查页 ============ -->
     <section class="tab-page" id="page-review">
       <div class="panel">
@@ -140,6 +190,29 @@
           <p>生成报告后点击上方按钮进行审查</p>
         </div>
         <div id="reviewResult" style="display:none;"></div>
+      </div>
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">A</span> 审核闭环</h2>
+        <div id="approvalBox" class="approval-box"></div>
+        <div class="approval-actions">
+          <button id="btnSubmitApproval" class="btn ghost" type="button">提交审核</button>
+          <button id="btnApprove" class="btn ghost" type="button">✓ 批准</button>
+          <button id="btnReject" class="btn ghost" type="button">✗ 驳回</button>
+        </div>
+        <div id="rejectBox" style="display:none;margin-top:10px;">
+          <label class="field"><span>驳回原因（必填）</span>
+            <select id="rejectReason"><option value="">选择快捷原因</option><option>资料不全</option><option>分析不充分</option><option>措施不到位</option><option>验证不充分</option><option>其他</option></select>
+          </label>
+          <textarea id="rejectNote" rows="2" placeholder="补充说明…"></textarea>
+          <button id="btnConfirmReject" class="btn primary small" type="button" style="width:auto;margin-top:8px;">确认驳回</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2 class="panel-title"><span class="step">B</span> 示范案例库</h2>
+        <p class="hint" style="margin-bottom:12px;">预置完整 8D 范例，一键载入学习；历史相似案例自动推荐。</p>
+        <div id="demoList"></div>
+        <h3 class="sub-title" style="margin-top:16px;">相似历史案例推荐</h3>
+        <div id="similarList"><p class="hint">存档报告后，在此按缺陷类型推荐相似案例。</p></div>
       </div>
     </section>
   </main>
@@ -184,6 +257,8 @@
 
   <script src="js/knowledge.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/viz.js"></script>
+  <script src="js/demos.js"></script>
   <script src="js/review.js"></script>
   <script src="js/app.js"></script>
 </body>
