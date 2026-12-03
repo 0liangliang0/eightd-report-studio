@@ -157,6 +157,7 @@
     render(result);
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
     $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
+    $('aiReviewAnalysis').style.display = 'none'; $('btnAiApplyReview').style.display = 'none';
     renderProgress(); renderApproval(); renderTools(); renderSimilar();
     switchTab('report');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -182,6 +183,8 @@
     $('result').style.display = 'none'; $('empty').style.display = 'block';
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
     $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
+    $('aiReviewAnalysis').style.display = 'none'; $('btnAiApplyReview').style.display = 'none';
+    if ($('aiReviewText')) $('aiReviewText').value = '';
     $('aiResultPanel').style.display = 'none'; currentAiAnalysis = null;
     currentResult = null; toast('已清空');
   });
@@ -235,9 +238,11 @@
     }
     return '<ol>' + arr.map(x => `<li>${esc(x)}</li>`).join('') + '</ol>';
   }
-  function renderAiResult(ai) {
-    $('aiResultMeta').textContent = (ai.category ? ai.category + ' · ' : '') + (ai.model || 'AI 模型');
-    $('aiResultBody').innerHTML = `
+  function renderAiResult(ai, ids) {
+    ids = ids || {};
+    const metaId = ids.meta || 'aiResultMeta', bodyId = ids.body || 'aiResultBody', panelId = ids.panel || 'aiResultPanel';
+    $(metaId).textContent = (ai.category ? ai.category + ' · ' : '') + (ai.model || 'AI 模型');
+    $(bodyId).innerHTML = `
       <div class="ai-result-grid">
         <div class="ai-box occ"><h4><span class="dot"></span>发生面原因（为什么发生）</h4>${aiListHtml(ai.occurrence, true)}</div>
         <div class="ai-box esc"><h4><span class="dot"></span>流出面原因（为什么流出）</h4>${aiListHtml(ai.escape, true)}</div>
@@ -251,7 +256,7 @@
         <div class="ai-box"><h4>D6 实施与验证</h4><p>${esc(ai.verification || '（无）')}</p></div>
       </div>
       <p class="ai-source-note">由 ${esc(ai.model || 'AI 模型')} 于 ${esc(ai.at || '')} 生成，仅作工程参考，须结合现场数据核实后生效。</p>`;
-    $('aiResultPanel').style.display = 'block';
+    $(panelId).style.display = 'block';
   }
   $('btnAiAnalyze').addEventListener('click', async function () {
     const input = collectInput();
@@ -273,9 +278,11 @@
     currentAiAnalysis = null; $('aiResultPanel').style.display = 'none';
     toast('已放弃 AI 分析结果');
   });
-  $('btnAiApply').addEventListener('click', function () {
+  function applyAiAnalysis(sourceText) {
     if (!currentAiAnalysis) { toast('请先进行 AI 分析', true); return; }
     const ai = currentAiAnalysis;
+    // 第⑥页直接输入的内容：若表单未填问题，自动带入
+    if (sourceText && !$('problem').value.trim()) $('problem').value = sourceText;
     // 回填表单，用户可在生成前继续编辑（用户填写优先于 AI）
     const causes = (ai.occurrence || []).map(x => x.cause).concat((ai.escape || []).map(x => x.cause));
     $('causes').value = causes.join('\n');
@@ -289,8 +296,13 @@
     render(result); renderProgress(); renderApproval(); renderTools(); renderSimilar();
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
     $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
+    $('aiReviewAnalysis').style.display = 'none'; $('btnAiApplyReview').style.display = 'none';
     switchTab('report'); window.scrollTo({ top: 0, behavior: 'smooth' });
     toast('已应用 AI 分析并生成 8D 报告');
+  }
+  $('btnAiApply').addEventListener('click', function () { applyAiAnalysis(); });
+  $('btnAiApplyReview').addEventListener('click', function () {
+    applyAiAnalysis(($('aiReviewText').value || '').trim() || currentAiAnalysis && currentAiAnalysis.problem || '');
   });
 
   /* ---------- 审查 ---------- */
@@ -318,11 +330,32 @@
     renderReview(Review.localReview(currentResult), '本地规则审查', false);
   });
   $('btnAiReview').addEventListener('click', async function () {
+    const btn = this;
+    const text = ($('aiReviewText').value || '').trim();
+    // 分支 A：文本框有内容 → 按内容分析发生面/流出面原因与对策
+    if (text) {
+      btn.disabled = true; btn.textContent = '🤖 AI 分析中…';
+      try {
+        const ai = await Review.aiAnalyze({ problem: text });
+        currentAiAnalysis = ai;
+        renderAiResult(ai, { meta: 'aiReviewAnalysisMeta', body: 'aiReviewAnalysisBody', panel: 'aiReviewAnalysis' });
+        $('aiReviewEmpty').style.display = 'none';
+        $('aiReviewResult').style.display = 'none';
+        $('btnAiApplyReview').style.display = 'inline-block';
+        toast('AI 已根据输入内容分析原因与对策');
+      } catch (e) {
+        toast(e.message || 'AI 分析失败，请检查 AI 设置', true);
+      } finally { btn.disabled = false; btn.textContent = '🤖 联网 AI 审查'; }
+      return;
+    }
+    // 分支 B：文本框留空 → 审查已生成的 8D 报告
     if (!needResult()) { switchTab('report'); return; }
-    const btn = this; btn.disabled = true; btn.textContent = '🤖 AI 审查中…';
+    btn.disabled = true; btn.textContent = '🤖 AI 审查中…';
     try {
       const data = await Review.aiReview(currentResult);
       renderReview(data, '联网 AI 审查', true, 'aiReviewResult', 'aiReviewEmpty');
+      $('aiReviewAnalysis').style.display = 'none';
+      $('btnAiApplyReview').style.display = 'none';
       toast('AI 审查完成');
     } catch (e) {
       toast(e.message || 'AI 审查失败', true);

@@ -234,15 +234,25 @@
     <section class="tab-page" id="page-ai-review">
       <div class="panel">
         <h2 class="panel-title"><span class="step">6</span> AI 审查</h2>
-        <p class="hint" style="margin-bottom:16px;">需先在右上角「AI 设置」配置兼容 OpenAI 的接口与密钥。AI 从专业质量工程角度审查报告的完整性、逻辑性与可操作性，并给出改进建议。</p>
+        <p class="hint" style="margin-bottom:16px;">需先在右上角「AI 设置」配置兼容 OpenAI 的接口与密钥。<b>在下方文本框输入内容</b>后点「联网 AI 审查」，AI 将根据内容自动分析发生面/流出面原因与对策；<b>文本框留空</b>则审查已生成的 8D 报告。</p>
+        <label class="field" style="margin-bottom:12px;">
+          <span>分析内容（文本框 A）</span>
+          <textarea id="aiReviewText" rows="6" placeholder="在此输入客户反馈问题或任意质量问题内容，例如：&#10;客户反馈 ABS 外壳表面有划伤，长度约 20mm，装配线转运后开箱发现 3 台不良。&#10;也可粘贴现场调查记录、不良描述、检验数据等，AI 将据此分析原因与对策。"></textarea>
+          <small class="hint">有内容 → 按内容分析原因与对策；留空 → 审查已生成报告（需先在③页生成报告）。</small>
+        </label>
         <div class="review-actions">
           <button id="btnAiReview" class="btn ghost" type="button">🤖 联网 AI 审查</button>
+          <button id="btnAiApplyReview" class="btn primary" type="button" style="display:none;">✓ 应用并生成 8D 报告</button>
         </div>
         <div id="aiReviewEmpty" class="empty-state small-empty">
           <div class="empty-icon">🤖</div>
-          <p>生成报告后点击上方按钮进行 AI 审查</p>
+          <p>输入内容后点击「联网 AI 审查」分析原因对策，或生成报告后审查报告</p>
         </div>
         <div id="aiReviewResult" style="display:none;"></div>
+        <div id="aiReviewAnalysis" class="ai-result-panel" style="display:none;">
+          <h2 class="panel-title"><span class="step ai">🤖</span> AI 原因分析 <span class="tag ai" id="aiReviewAnalysisMeta"></span></h2>
+          <div id="aiReviewAnalysisBody"></div>
+        </div>
       </div>
     </section>
   </main>
