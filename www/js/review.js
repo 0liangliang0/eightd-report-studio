@@ -253,6 +253,70 @@ const Review = (function () {
     return parsed;
   }
 
+  /* ============ AI 自由对话：多轮上下文，用户可追问/质疑，AI 持续完善 ============ */
+  const CHAT_JSON_BEGIN = '<<8DJSON>>', CHAT_JSON_END = '<</8DJSON>>';
+  function chatSystemPrompt() {
+    return '你是资深质量工程师，精通 8D 报告、5Why 与 6M（人机料法测环）根因分析。'
+      + '用户会就一个质量问题与你自由对话：首次通常描述问题，之后可能提出疑问、质疑你的判断或要求细化对策。\n'
+      + '请遵循：\n'
+      + '1) 用简体中文、专业且易懂地与用户对话，正面回应用户的每一个疑问或质疑，必要时修正之前的结论；\n'
+      + '2) 分析须区分「发生面」（缺陷为什么发生）与「流出面」（为什么没被检出而流出），对策与原因一一对应、可落地；\n'
+      + '3) 每次回复都要同时做两件事：先用自然语言说明你的分析与对用户的回应，然后在回复最末尾附上一段结构化 JSON 块，'
+      + '用标记 ' + CHAT_JSON_BEGIN + ' 和 ' + CHAT_JSON_END + ' 包裹（标记独占一行，中间是纯 JSON，不要代码块引号）。'
+      + '即使本轮只是解释或回答疑问，也要附上**当前最新完整版本**的结构化结果，字段与首次相同，方便一键生成报告。\n'
+      + '4) 结构化 JSON 格式（m 只能取 man/machine/material/method/measurement/environment）：\n'
+      + CHAT_JSON_BEGIN + '\n'
+      + '{"category":"缺陷类别","occurrence":[{"m":"method","cause":"发生面原因"}],"escape":[{"m":"measurement","cause":"流出面原因"}],'
+      + '"occActions":["发生面对策1"],"escActions":["流出面对策1"],'
+      + '"whyChain":["为什么1","为什么2","为什么3","为什么4","为什么5"],'
+      + '"improvement":["改善1"],"containment":"临时遏制","verification":"验证方法"}\n'
+      + CHAT_JSON_END + '\n'
+      + '5) 不要输出标记之外的多余 JSON；自然语言部分不要包含 << >> 标记。';
+  }
+  /** 拆出展示文本与结构化结果 */
+  function parseChatReply(text) {
+    const raw = String(text || '');
+    const start = raw.indexOf(CHAT_JSON_BEGIN), end = raw.indexOf(CHAT_JSON_END, start);
+    let display = raw.trim(), analysis = null;
+    if (start !== -1 && end !== -1) {
+      display = (raw.slice(0, start) + '\n' + raw.slice(end + CHAT_JSON_END.length)).trim();
+      try { analysis = normalizeAnalysis(parseJson(raw.slice(start + CHAT_JSON_BEGIN.length, end))); }
+      catch (e) { analysis = null; }
+    }
+    return { display: display || '（空回复）', analysis };
+  }
+  /**
+   * AI 自由对话
+   * @param {Array} history 历史消息 [{role:'user'|'assistant', content:'...'}]
+   * @param {string} userText 本轮用户输入
+   * @returns {Promise<{display,analysis,model,at}>}
+   */
+  async function aiChat(history, userText) {
+    const cfg = getConfig();
+    if (!cfg.apiKey) throw new Error('尚未配置 API Key，请点右上角「AI 设置」填写');
+    if (!cfg.endpoint) throw new Error('尚未配置 API 地址，请点右上角「AI 设置」填写');
+    const text = String(userText || '').trim();
+    if (!text) throw new Error('请输入内容');
+    const msgs = [{ role: 'system', content: chatSystemPrompt() }];
+    (Array.isArray(history) ? history : []).slice(-20).forEach(h => {
+      msgs.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: String(h.content || '') });
+    });
+    msgs.push({ role: 'user', content: text });
+    const resp = await fetch(cfg.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+      body: JSON.stringify({ model: cfg.model || 'gpt-4o-mini', messages: msgs, temperature: 0.5 })
+    });
+    if (!resp.ok) {
+      const t = await resp.text().catch(() => '');
+      throw new Error('API 请求失败（HTTP ' + resp.status + '）：' + t.slice(0, 160));
+    }
+    const data = await resp.json();
+    const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    const parsed = parseChatReply(content);
+    return { display: parsed.display, analysis: parsed.analysis, model: cfg.model || '', at: new Date().toLocaleString('zh-CN') };
+  }
+
   /** 测试 AI 连接 */
   async function testConnection() {
     const cfg = getConfig();
@@ -266,7 +330,7 @@ const Review = (function () {
     return true;
   }
 
-  return { localReview, aiReview, aiAnalyze, testConnection, getConfig, saveConfig, PRESETS };
+  return { localReview, aiReview, aiAnalyze, aiChat, testConnection, getConfig, saveConfig, PRESETS };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Review;

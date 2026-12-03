@@ -233,25 +233,29 @@
     <!-- ============ AI 审查页（序号 6） ============ -->
     <section class="tab-page" id="page-ai-review">
       <div class="panel">
-        <h2 class="panel-title"><span class="step">6</span> AI 审查</h2>
-        <p class="hint" style="margin-bottom:16px;">需先在右上角「AI 设置」配置兼容 OpenAI 的接口与密钥。<b>在下方文本框输入内容</b>后点「联网 AI 审查」，AI 将根据内容自动分析发生面/流出面原因与对策；<b>文本框留空</b>则审查已生成的 8D 报告。</p>
-        <label class="field" style="margin-bottom:12px;">
-          <span>分析内容（文本框 A）</span>
-          <textarea id="aiReviewText" rows="6" placeholder="在此输入客户反馈问题或任意质量问题内容，例如：&#10;客户反馈 ABS 外壳表面有划伤，长度约 20mm，装配线转运后开箱发现 3 台不良。&#10;也可粘贴现场调查记录、不良描述、检验数据等，AI 将据此分析原因与对策。"></textarea>
-          <small class="hint">有内容 → 按内容分析原因与对策；留空 → 审查已生成报告（需先在③页生成报告）。</small>
-        </label>
-        <div class="review-actions">
-          <button id="btnAiReview" class="btn ghost" type="button">🤖 联网 AI 审查</button>
-          <button id="btnAiApplyReview" class="btn primary" type="button" style="display:none;">✓ 应用并生成 8D 报告</button>
+        <h2 class="panel-title"><span class="step">6</span> AI 对话分析 <span class="ver">多轮</span></h2>
+        <p class="hint" style="margin-bottom:14px;">与 AI 自由对话：输入质量问题，AI 分析发生面/流出面原因与对策；对结果不满意或有疑问，继续追问即可，AI 会结合上下文重新完善。需先在右上角「AI 设置」配置接口与密钥。</p>
+        <div class="chat-box">
+          <div id="chatWelcome" class="chat-welcome">
+            <div class="empty-icon">💬</div>
+            <p>输入客户反馈问题开始对话，例如：「客户反馈 ABS 外壳转运后开箱发现划伤，抽检 50 台有 3 台不良」</p>
+            <p class="hint">之后可追问：「为什么判断是设备原因？」「对策不够具体，请补充责任人与期限」</p>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
         </div>
-        <div id="aiReviewEmpty" class="empty-state small-empty">
-          <div class="empty-icon">🤖</div>
-          <p>输入内容后点击「联网 AI 审查」分析原因对策，或生成报告后审查报告</p>
+        <div class="chat-quick">
+          <span class="hint">快捷提问：</span>
+          <button class="chip" data-q="请分析发生面和流出面原因，并给出对策" type="button">分析原因对策</button>
+          <button class="chip" data-q="这些对策不够具体，请补充责任部门、完成期限和验证指标" type="button">细化对策</button>
+          <button class="chip" data-q="我不同意设备磨损的判断，请从检验方法角度重新分析流出原因" type="button">质疑原因</button>
         </div>
-        <div id="aiReviewResult" style="display:none;"></div>
-        <div id="aiReviewAnalysis" class="ai-result-panel" style="display:none;">
-          <h2 class="panel-title"><span class="step ai">🤖</span> AI 原因分析 <span class="tag ai" id="aiReviewAnalysisMeta"></span></h2>
-          <div id="aiReviewAnalysisBody"></div>
+        <div class="chat-input-row">
+          <textarea id="chatInput" rows="3" placeholder="输入质量问题，或针对上面的结果追问…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <div class="chat-controls">
+            <button id="btnChatSend" class="btn primary" type="button">发送</button>
+            <button id="btnChatReset" class="btn ghost" type="button">新对话</button>
+            <button id="btnChatApply" class="btn ghost" type="button" style="display:none;">✓ 应用最新结果生成 8D 报告</button>
+          </div>
         </div>
       </div>
     </section>

@@ -6,6 +6,8 @@
   const $ = id => document.getElementById(id);
   let currentResult = null;
   let currentAiAnalysis = null;
+  let chatHistory = [];          // 对话历史 [{role,content}]
+  let chatAnalysis = null;       // 对话中最新一次结构化原因分析
   const HISTORY_KEY = 'eightd_history';
   const DRAFT_KEY = 'eightd_draft';
 
@@ -156,8 +158,6 @@
     if (!result) { toast('分析失败，请检查输入', true); return; }
     render(result);
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
-    $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
-    $('aiReviewAnalysis').style.display = 'none'; $('btnAiApplyReview').style.display = 'none';
     renderProgress(); renderApproval(); renderTools(); renderSimilar();
     switchTab('report');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -182,10 +182,8 @@
     FIELDS.forEach(f => { if ($(f)) $(f).value = ''; });
     $('result').style.display = 'none'; $('empty').style.display = 'block';
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
-    $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
-    $('aiReviewAnalysis').style.display = 'none'; $('btnAiApplyReview').style.display = 'none';
-    if ($('aiReviewText')) $('aiReviewText').value = '';
     $('aiResultPanel').style.display = 'none'; currentAiAnalysis = null;
+    chatHistory = []; if (chatAnalysis) chatAnalysis = null; renderChat();
     currentResult = null; toast('已清空');
   });
 
@@ -295,15 +293,10 @@
     if (!result) { toast('生成失败，请检查输入', true); return; }
     render(result); renderProgress(); renderApproval(); renderTools(); renderSimilar();
     $('reviewResult').style.display = 'none'; $('reviewEmpty').style.display = 'block';
-    $('aiReviewResult').style.display = 'none'; $('aiReviewEmpty').style.display = 'block';
-    $('aiReviewAnalysis').style.display = 'none'; $('btnAiApplyReview').style.display = 'none';
     switchTab('report'); window.scrollTo({ top: 0, behavior: 'smooth' });
     toast('已应用 AI 分析并生成 8D 报告');
   }
   $('btnAiApply').addEventListener('click', function () { applyAiAnalysis(); });
-  $('btnAiApplyReview').addEventListener('click', function () {
-    applyAiAnalysis(($('aiReviewText').value || '').trim() || currentAiAnalysis && currentAiAnalysis.problem || '');
-  });
 
   /* ---------- 审查 ---------- */
   function renderReview(data, title, isAi, targetId, emptyId) {
@@ -329,37 +322,59 @@
     if (!needResult()) { switchTab('report'); return; }
     renderReview(Review.localReview(currentResult), '本地规则审查', false);
   });
-  $('btnAiReview').addEventListener('click', async function () {
-    const btn = this;
-    const text = ($('aiReviewText').value || '').trim();
-    // 分支 A：文本框有内容 → 按内容分析发生面/流出面原因与对策
-    if (text) {
-      btn.disabled = true; btn.textContent = '🤖 AI 分析中…';
-      try {
-        const ai = await Review.aiAnalyze({ problem: text });
-        currentAiAnalysis = ai;
-        renderAiResult(ai, { meta: 'aiReviewAnalysisMeta', body: 'aiReviewAnalysisBody', panel: 'aiReviewAnalysis' });
-        $('aiReviewEmpty').style.display = 'none';
-        $('aiReviewResult').style.display = 'none';
-        $('btnAiApplyReview').style.display = 'inline-block';
-        toast('AI 已根据输入内容分析原因与对策');
-      } catch (e) {
-        toast(e.message || 'AI 分析失败，请检查 AI 设置', true);
-      } finally { btn.disabled = false; btn.textContent = '🤖 联网 AI 审查'; }
-      return;
-    }
-    // 分支 B：文本框留空 → 审查已生成的 8D 报告
-    if (!needResult()) { switchTab('report'); return; }
-    btn.disabled = true; btn.textContent = '🤖 AI 审查中…';
+  /* ---------- ⑥ AI 自由对话 ---------- */
+  function renderChat() {
+    const box = $('chatMessages'), welcome = $('chatWelcome');
+    if (!chatHistory.length) { box.innerHTML = ''; welcome.style.display = 'block'; return; }
+    welcome.style.display = 'none';
+    box.innerHTML = chatHistory.map(m => {
+      const isUser = m.role === 'user';
+      return `<div class="chat-msg ${isUser ? 'user' : 'ai'}">
+        <div class="chat-avatar">${isUser ? '我' : '🤖'}</div>
+        <div class="chat-bubble">${isUser ? esc(m.content) : '<span class="chat-tag">AI · ' + esc(m.model || '质量工程师') + '</span><br>' + esc(m.content)}</div>
+      </div>`;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+  async function sendChatMessage() {
+    const input = $('chatInput'), text = (input.value || '').trim();
+    if (!text) { toast('请输入内容', true); input.focus(); return; }
+    const cfg = Review.getConfig();
+    if (!cfg.apiKey || !cfg.endpoint) { toast('请先在右上角「AI 设置」配置接口与密钥', true); $('btnAiSettings').click(); return; }
+    const btn = $('btnChatSend'); btn.disabled = true; btn.textContent = '思考中…';
+    chatHistory.push({ role: 'user', content: text });
+    renderChat(); input.value = '';
     try {
-      const data = await Review.aiReview(currentResult);
-      renderReview(data, '联网 AI 审查', true, 'aiReviewResult', 'aiReviewEmpty');
-      $('aiReviewAnalysis').style.display = 'none';
-      $('btnAiApplyReview').style.display = 'none';
-      toast('AI 审查完成');
+      const reply = await Review.aiChat(chatHistory.slice(0, -1), text);
+      chatHistory.push({ role: 'assistant', content: reply.display, model: reply.model });
+      if (reply.analysis) {
+        chatAnalysis = reply.analysis;
+        chatAnalysis.model = reply.model; chatAnalysis.at = reply.at;
+        $('btnChatApply').style.display = 'inline-block';
+      }
+      renderChat();
     } catch (e) {
-      toast(e.message || 'AI 审查失败', true);
-    } finally { btn.disabled = false; btn.textContent = '🤖 联网 AI 审查'; }
+      chatHistory.pop();
+      renderChat(); input.value = text;
+      toast(e.message || 'AI 对话失败', true);
+    } finally { btn.disabled = false; btn.textContent = '发送'; }
+  }
+  $('btnChatSend').addEventListener('click', sendChatMessage);
+  $('chatInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+  });
+  document.querySelectorAll('.chat-quick .chip').forEach(c => c.addEventListener('click', function () {
+    $('chatInput').value = this.getAttribute('data-q') || ''; $('chatInput').focus();
+  }));
+  $('btnChatReset').addEventListener('click', function () {
+    chatHistory = []; chatAnalysis = null;
+    $('btnChatApply').style.display = 'none'; renderChat(); toast('已开启新对话');
+  });
+  $('btnChatApply').addEventListener('click', function () {
+    if (!chatAnalysis) { toast('AI 尚未返回结构化分析结果', true); return; }
+    const firstUser = (chatHistory.find(m => m.role === 'user') || {}).content || '';
+    currentAiAnalysis = chatAnalysis;
+    applyAiAnalysis(firstUser);
   });
 
   /* ---------- 存档 / 历史 ---------- */
@@ -625,7 +640,7 @@
       if (d) fillInput(d);
     } catch (e) { /* ignore */ }
     renderProgress(); renderDemos(); renderApproval(); renderTools(); renderSimilar();
-    renderDeadline();
+    renderDeadline(); renderChat();
     const _cfg = Review.getConfig();
     $('aiAnalyzeHint').textContent = (_cfg.apiKey && _cfg.endpoint)
       ? '已配置 AI 接口，点击即可分析当前填写内容'
